@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PayOS — Payroll Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@300;400;500&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #08090d;
+  --ink2: #0f1117;
+  --ink3: #161921;
+  --ink4: #1d2130;
+  --line: rgba(255,255,255,0.06);
+  --line2: rgba(255,255,255,0.1);
+  --em: #c8fb6a;
+  --em2: #5be0c8;
+  --em3: #ff8c5a;
+  --em4: #c084fc;
+  --tx: #e8edf5;
+  --tx2: #8892a4;
+  --tx3: #4a5568;
+  --ff: 'Geist', sans-serif;
+  --fm: 'Geist Mono', monospace;
+  --fs: 'Instrument Serif', serif;
+  --r: 12px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--ink);
+  color: var(--tx);
+  font-family: var(--ff);
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── LAYOUT ── */
+.shell { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--ink2);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+}
+
+.brand {
+  padding: 28px 24px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand-name {
+  font-family: var(--fs);
+  font-size: 22px;
+  color: var(--tx);
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+
+.brand-name em {
+  font-style: italic;
+  color: var(--em);
+}
+
+.brand-tag {
+  font-family: var(--fm);
+  font-size: 10px;
+  color: var(--tx3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+
+.nav { padding: 16px 12px; flex: 1; overflow-y: auto; }
+
+.nav-section { margin-bottom: 24px; }
+
+.nav-section-label {
+  font-family: var(--fm);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--tx3);
+  padding: 0 12px;
+  margin-bottom: 6px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+  color: var(--tx2);
+  font-size: 13px;
+  font-weight: 400;
+  margin-bottom: 2px;
+  position: relative;
+}
+
+.nav-item:hover { background: rgba(255,255,255,0.04); color: var(--tx); }
+
+.nav-item.active {
+  background: rgba(200,251,106,0.08);
+  color: var(--em);
+  font-weight: 500;
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 2px; height: 16px;
+  background: var(--em);
+  border-radius: 0 2px 2px 0;
+}
+
+.nav-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+
+.sidebar-foot {
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.conn-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--fm);
+  font-size: 10px;
+  color: var(--tx3);
+}
+
+.conn-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--tx3);
+  flex-shrink: 0;
+  transition: all 0.3s;
+}
+
+.conn-dot.live {
+  background: var(--em);
+  box-shadow: 0 0 8px var(--em);
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── MAIN ── */
+.main { margin-left: 240px; flex: 1; min-height: 100vh; }
+
+/* ── TOPBAR ── */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(8,9,13,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--line);
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.topbar-left { display: flex; flex-direction: column; gap: 2px; }
+.topbar-title { font-size: 15px; font-weight: 600; color: var(--tx); }
+.topbar-sub { font-family: var(--fm); font-size: 10px; color: var(--tx3); letter-spacing: 0.05em; }
+
+.connect-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 8px 8px 8px 14px;
+}
+
+.connect-bar input {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--tx);
+  font-family: var(--fm);
+  font-size: 11px;
+  width: 280px;
+}
+
+.connect-bar input::placeholder { color: var(--tx3); }
+
+.btn-connect {
+  background: var(--em);
+  color: var(--ink);
+  border: none;
+  font-family: var(--ff);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+
+.btn-connect:hover { opacity: 0.85; transform: translateY(-1px); }
+.btn-connect:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ── PANELS ── */
+.content { padding: 32px; }
+.panel { display: none; }
+.panel.active { display: block; animation: rise 0.3s ease; }
+@keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+/* ── KPI ROW ── */
+.kpi-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 24px; }
+
+.kpi {
+  background: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.kpi:hover { border-color: var(--line2); }
+
+.kpi-glow {
+  position: absolute;
+  top: -30px; right: -30px;
+  width: 100px; height: 100px;
+  border-radius: 50%;
+  opacity: 0.08;
+  filter: blur(20px);
+}
+
+.kpi-label {
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tx3);
+  margin-bottom: 12px;
+}
+
+.kpi-val {
+  font-family: var(--fs);
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--tx);
+  letter-spacing: -1px;
+}
+
+.kpi-sub {
+  font-family: var(--fm);
+  font-size: 10px;
+  color: var(--tx3);
+  margin-top: 8px;
+}
+
+.kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--fm);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  margin-top: 6px;
+}
+
+/* ── GRID ── */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.g31 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+.g13 { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 16px; }
+
+/* ── CARD ── */
+.card {
+  background: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+
+.card-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tx2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title::before {
+  content: '';
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--em);
+  flex-shrink: 0;
+}
+
+.card-chip {
+  font-family: var(--fm);
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--ink3);
+  color: var(--tx3);
+  border: 1px solid var(--line);
+}
+
+.card-body { padding: 20px; }
+
+/* ── TABLE ── */
+.tbl { width: 100%; border-collapse: collapse; }
+
+.tbl thead tr { background: var(--ink3); }
+
+.tbl th {
+  padding: 10px 16px;
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx3);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tbl td {
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  font-size: 12px;
+  color: var(--tx);
+}
+
+.tbl tbody tr:last-child td { border-bottom: none; }
+.tbl tbody tr:hover td { background: rgba(255,255,255,0.015); }
+.tbl tfoot td { border-top: 1px solid var(--line2); padding: 12px 16px; font-weight: 600; font-size: 13px; }
+.tr { text-align: right !important; }
+.mono { font-family: var(--fm) !important; }
+.dim { color: var(--tx3) !important; }
+.hi { color: var(--tx) !important; }
+.cg { color: var(--em) !important; }
+.cr { color: var(--em3) !important; }
+.cb { color: var(--em2) !important; }
+.cp { color: var(--em4) !important; }
+
+/* ── DEPT BADGE ── */
+.tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+
+.tag-cv { background: rgba(200,251,106,0.1); color: var(--em); }
+.tag-csr { background: rgba(91,224,200,0.1); color: var(--em2); }
+.tag-mg { background: rgba(192,132,252,0.1); color: var(--em4); }
+
+/* ── BAR ── */
+.bar-group { display: flex; flex-direction: column; gap: 10px; }
+
+.bar-row { display: flex; align-items: center; gap: 12px; }
+
+.bar-lbl {
+  width: 120px;
+  font-size: 11px;
+  color: var(--tx2);
+  text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar-track {
+  flex: 1;
+  height: 5px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  width: 0;
+}
+
+.bar-val {
+  width: 80px;
+  font-family: var(--fm);
+  font-size: 11px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* ── DIVIDER ── */
+.divider { height: 1px; background: var(--line); margin: 16px 0; }
+
+/* ── SUMMARY ROWS ── */
+.sum-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.sum-row:last-child { border-bottom: none; }
+.sum-label { color: var(--tx2); }
+.sum-val { font-family: var(--fm); font-weight: 500; }
+
+/* ── HISTORY CHART ── */
+.hist-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 80px;
+  margin-bottom: 16px;
+}
+
+.hist-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+}
+
+.hist-bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  min-height: 4px;
+  transition: opacity 0.2s;
+  cursor: pointer;
+}
+
+.hist-bar:hover { opacity: 1 !important; }
+
+.hist-lbl {
+  font-family: var(--fm);
+  font-size: 9px;
+  color: var(--tx3);
+  letter-spacing: 0.04em;
+}
+
+/* ── AI PANEL ── */
+.ai-wrapper {
+  background: linear-gradient(135deg, #0c1a0d 0%, #0a1018 50%, #110b1a 100%);
+  border: 1px solid rgba(200,251,106,0.1);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.ai-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(200,251,106,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ai-pulse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--em);
+  box-shadow: 0 0 12px var(--em);
+  animation: blink 2s infinite;
+}
+
+.ai-label {
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--em);
+}
+
+.ai-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.ai-btn {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--line2);
+  color: var(--tx2);
+  font-family: var(--ff);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: -0.1px;
+}
+
+.ai-btn:hover { border-color: var(--em); color: var(--em); background: rgba(200,251,106,0.05); }
+.ai-btn.on { border-color: var(--em); color: var(--em); background: rgba(200,251,106,0.08); }
+
+.ai-body {
+  padding: 24px;
+  min-height: 160px;
+  font-size: 13px;
+  line-height: 1.85;
+  color: rgba(200,240,210,0.75);
+}
+
+.ai-body h3 {
+  font-family: var(--fm);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--em);
+  margin: 16px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(200,251,106,0.1);
+}
+
+.ai-body h3:first-child { margin-top: 0; }
+.ai-body strong { color: var(--em); font-weight: 600; }
+.ai-body li { margin-left: 16px; margin-bottom: 4px; }
+
+.ai-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 160px;
+  gap: 12px;
+  color: var(--tx3);
+  font-size: 12px;
+}
+
+.ai-placeholder-icon { font-size: 28px; opacity: 0.4; }
+
+.ai-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--tx2);
+  font-size: 12px;
+}
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 1.5px solid var(--line2);
+  border-top-color: var(--em);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── EMAIL PREVIEW ── */
+.email-mockup {
+  background: var(--ink3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.email-chrome {
+  background: var(--ink4);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.email-chrome-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+.email-content { padding: 16px; }
+
+.email-tag-pill {
+  display: inline-block;
+  background: rgba(200,251,106,0.1);
+  color: var(--em);
+  font-family: var(--fm);
+  font-size: 9px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.email-kpi-row { display: flex; gap: 8px; margin: 12px 0; }
+
+.email-kpi-box {
+  flex: 1;
+  background: var(--ink4);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.email-kpi-l {
+  font-family: var(--fm);
+  font-size: 9px;
+  color: var(--tx3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.email-kpi-v {
+  font-family: var(--fm);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.schedule-info {
+  background: rgba(200,251,106,0.05);
+  border: 1px solid rgba(200,251,106,0.1);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.schedule-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+.schedule-text { font-size: 12px; color: var(--tx2); line-height: 1.7; }
+.schedule-text strong { color: var(--em); display: block; margin-bottom: 4px; }
+
+/* ── SETUP ── */
+.setup-step {
+  display: flex;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setup-step:last-child { border-bottom: none; }
+
+.step-num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--em);
+  color: var(--em);
+  font-family: var(--fm);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.step-body { flex: 1; }
+.step-title { font-size: 13px; font-weight: 600; color: var(--tx); margin-bottom: 4px; }
+.step-desc { font-size: 11px; color: var(--tx2); line-height: 1.7; }
+
+.code-pill {
+  display: inline-block;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  font-family: var(--fm);
+  font-size: 10px;
+  color: var(--em2);
+  padding: 2px 8px;
+  margin: 2px 2px 0;
+}
+
+/* ── STATUS BADGE ── */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--fm);
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+
+.badge-live { background: rgba(200,251,106,0.1); color: var(--em); border: 1px solid rgba(200,251,106,0.2); }
+.badge-demo { background: rgba(255,140,90,0.1); color: var(--em3); border: 1px solid rgba(255,140,90,0.2); }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-name">Pay<em>OS</em></div>
+    <div class="brand-tag">Payroll Intelligence</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">
+      <div class="nav-section-label">Analytics</div>
+      <div class="nav-item active" onclick="nav('overview',this)">
+        <span class="nav-icon">⬡</span> Overview
+      </div>
+      <div class="nav-item" onclick="nav('payroll',this)">
+        <span class="nav-icon">◈</span> Payroll
+      </div>
+      <div class="nav-item" onclick="nav('expenses',this)">
+        <span class="nav-icon">◉</span> Expenses
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Intelligence</div>
+      <div class="nav-item" onclick="nav('ai',this)">
+        <span class="nav-icon">✦</span> AI Advisor
+      </div>
+      <div class="nav-item" onclick="nav('email',this)">
+        <span class="nav-icon">◎</span> Daily Email
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Records</div>
+      <div class="nav-item" onclick="nav('history',this)">
+        <span class="nav-icon">◷</span> History
+      </div>
+      <div class="nav-item" onclick="nav('setup',this)">
+        <span class="nav-icon">⊞</span> Setup Guide
+      </div>
+    </div>
+  </nav>
+  <div class="sidebar-foot">
+    <div class="conn-status">
+      <div class="conn-dot" id="cdot"></div>
+      <span id="ctxt">Demo mode</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title" id="ptitle">Overview</div>
+      <div class="topbar-sub" id="psub">DEMO DATA · CONNECT YOUR SHEET FOR LIVE PAYROLL</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="status-badge badge-demo" id="sbadge">● DEMO</span>
+      <div class="connect-bar">
+        <input type="text" id="urlinput" placeholder="Paste your Google Apps Script Web App URL…">
+        <button class="btn-connect" id="cbtn" onclick="connectSheet()">Connect Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ══ OVERVIEW ══ -->
+    <div class="panel active" id="panel-overview">
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-glow" style="background:var(--em)"></div>
+          <div class="kpi-label">Total Employees</div>
+          <div class="kpi-val" id="k-emp">—</div>
+          <div class="kpi-sub" id="k-company">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-glow" style="background:var(--em2)"></div>
+          <div class="kpi-label">Net Payroll</div>
+          <div class="kpi-val" id="k-payroll">—</div>
+          <div class="kpi-sub" id="k-month">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-glow" style="background:var(--em3)"></div>
+          <div class="kpi-label">Expenses</div>
+          <div class="kpi-val" id="k-exp">—</div>
+          <div class="kpi-sub">Operational costs this month</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-glow" style="background:var(--em4)"></div>
+          <div class="kpi-label">Total Spend</div>
+          <div class="kpi-val" id="k-spend">—</div>
+          <div class="kpi-sub">Payroll + all expenses</div>
+        </div>
+      </div>
+
+      <div class="g31">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Department Payroll Split</div>
+            <div class="card-chip" id="ov-month-chip">—</div>
+          </div>
+          <div class="card-body">
+            <div class="bar-group" id="dept-bars-ov"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Spend Mix</div></div>
+          <div class="card-body" id="spend-mix"></div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Top 5 Earners</div>
+            <div class="card-chip" id="top5-chip">—</div>
+          </div>
+          <table class="tbl">
+            <thead><tr>
+              <th>#</th><th>Name</th><th>Team</th><th class="tr">Net Pay</th>
+            </tr></thead>
+            <tbody id="top5-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Financial Summary</div></div>
+          <div class="card-body" id="fin-summary"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAYROLL ══ -->
+    <div class="panel" id="panel-payroll">
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head">
+          <div class="card-title">Full Employee Payroll Breakdown</div>
+          <div class="card-chip" id="pay-chip">—</div>
+        </div>
+        <table class="tbl">
+          <thead><tr>
+            <th>#</th><th>Employee</th><th>Department</th>
+            <th class="tr">Basic</th><th class="tr">Allowance</th>
+            <th class="tr">Bonus</th><th class="tr">Deduction</th>
+            <th class="tr">Net Pay</th>
+          </tr></thead>
+          <tbody id="pay-tbody"></tbody>
+          <tfoot><tr>
+            <td colspan="7" class="dim">Total Net Payroll</td>
+            <td class="tr mono cg" id="pay-total">—</td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Department Breakdown</div></div>
+          <div class="card-body"><div class="bar-group" id="dept-bars-pay"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Salary Composition</div></div>
+          <div class="card-body"><div class="bar-group" id="salary-comp"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ EXPENSES ══ -->
+    <div class="panel" id="panel-expenses">
+      <div class="g2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">By Category</div></div>
+          <div class="card-body">
+            <div class="bar-group" id="exp-bars"></div>
+            <div class="divider"></div>
+            <div class="sum-row">
+              <span class="sum-label">Total Expenses</span>
+              <span class="sum-val cr" id="exp-total">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Payroll vs Expenses</div></div>
+          <div class="card-body">
+            <div class="bar-group" id="pve-bars"></div>
+            <div class="divider"></div>
+            <div class="sum-row">
+              <span class="sum-label">Total Company Spend</span>
+              <span class="sum-val cp" id="pve-total">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ AI ══ -->
+    <div class="panel" id="panel-ai">
+      <div class="ai-wrapper">
+        <div class="ai-header">
+          <div class="ai-pulse">
+            <div class="ai-dot"></div>
+            <div class="ai-label">AI Budget Intelligence</div>
+          </div>
+          <div class="ai-btns">
+            <button class="ai-btn" onclick="askAI('full',this)">Full Analysis</button>
+            <button class="ai-btn" onclick="askAI('budget',this)">Next Month Budget</button>
+            <button class="ai-btn" onclick="askAI('savings',this)">Cost Savings</button>
+            <button class="ai-btn" onclick="askAI('hiring',this)">Hiring Plan</button>
+            <button class="ai-btn" onclick="askAI('risk',this)">Risk Flags</button>
+          </div>
+        </div>
+        <div class="ai-body" id="ai-out">
+          <div class="ai-placeholder">
+            <div class="ai-placeholder-icon">✦</div>
+            <span>Select an analysis type — AI will analyze your live payroll data and provide PKR-specific recommendations</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ EMAIL ══ -->
+    <div class="panel" id="panel-email">
+      <div class="g2">
+        <div>
+          <div class="schedule-info" style="margin-bottom:12px">
+            <div class="schedule-icon">⏰</div>
+            <div class="schedule-text">
+              <strong>Daily Report — Every day at 8:00 AM</strong>
+              Full payroll breakdown, department analysis, expense summary, and AI budget recommendations sent automatically to the owner's email.
+            </div>
+          </div>
+          <div class="schedule-info">
+            <div class="schedule-icon">📅</div>
+            <div class="schedule-text">
+              <strong>Month-End Report — 28th of every month</strong>
+              Complete payroll calculation, salary slips summary, historical comparison, and next month AI budget forecast.
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="card-head"><div class="card-title">Each Email Contains</div></div>
+            <div class="card-body">
+              <div class="sum-row"><span class="sum-label">All employee net salaries</span><span class="sum-val cg">✓</span></div>
+              <div class="sum-row"><span class="sum-label">Department breakdown</span><span class="sum-val cg">✓</span></div>
+              <div class="sum-row"><span class="sum-label">Operational expenses</span><span class="sum-val cg">✓</span></div>
+              <div class="sum-row"><span class="sum-label">AI budget recommendations</span><span class="sum-val cg">✓</span></div>
+              <div class="sum-row"><span class="sum-label">Historical trend comparison</span><span class="sum-val cg">✓</span></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="email-mockup">
+            <div class="email-chrome">
+              <div class="email-chrome-dot" style="background:#ff5f57"></div>
+              <div class="email-chrome-dot" style="background:#febc2e"></div>
+              <div class="email-chrome-dot" style="background:#28c840"></div>
+              <span style="font-family:var(--fm);font-size:10px;color:var(--tx3);margin-left:8px" id="email-subj">Daily Payroll Report</span>
+            </div>
+            <div class="email-content">
+              <div class="email-tag-pill">Auto-Generated · Daily</div>
+              <div style="font-size:15px;font-weight:600;color:var(--tx);margin-bottom:2px">Payroll & Budget Report</div>
+              <div style="font-family:var(--fm);font-size:10px;color:var(--tx3)" id="email-co">—</div>
+              <div class="email-kpi-row">
+                <div class="email-kpi-box"><div class="email-kpi-l">Employees</div><div class="email-kpi-v cg" id="ep1">—</div></div>
+                <div class="email-kpi-box"><div class="email-kpi-l">Net Payroll</div><div class="email-kpi-v cg" id="ep2">—</div></div>
+                <div class="email-kpi-box"><div class="email-kpi-l">Expenses</div><div class="email-kpi-v cr" id="ep3">—</div></div>
+                <div class="email-kpi-box"><div class="email-kpi-l">Total</div><div class="email-kpi-v cp" id="ep4">—</div></div>
+              </div>
+              <div style="background:var(--ink4);border-radius:6px;padding:10px 12px;font-size:11px;color:var(--tx3);border-left:2px solid rgba(200,251,106,0.3)">
+                + Full employee salary table<br>
+                + Department payroll analysis<br>
+                + AI budget recommendations for next month
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ HISTORY ══ -->
+    <div class="panel" id="panel-history">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Monthly Payroll Trend</div></div>
+        <div class="card-body">
+          <div class="hist-chart" id="hist-chart"></div>
+          <table class="tbl">
+            <thead><tr>
+              <th>Month</th><th class="tr">Employees</th>
+              <th class="tr">Payroll</th><th class="tr">Expenses</th><th class="tr">Total Spend</th>
+            </tr></thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SETUP ══ -->
+    <div class="panel" id="panel-setup">
+      <div class="g2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Setup Guide — A to Z</div></div>
+          <div class="card-body">
+            <div class="setup-step">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <div class="step-title">Upload Excel to Google Drive</div>
+                <div class="step-desc">Go to drive.google.com → New → File Upload → Select <code class="code-pill">Payroll_April2026.xlsx</code> → Open with Google Sheets</div>
+              </div>
+            </div>
+            <div class="setup-step">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <div class="step-title">Paste Apps Script Code</div>
+                <div class="step-desc">In the Sheet: <span class="code-pill">Extensions</span> → <span class="code-pill">Apps Script</span> → Delete all → Paste <code class="code-pill">FinalClean.gs</code> → Ctrl+S</div>
+              </div>
+            </div>
+            <div class="setup-step">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <div class="step-title">Deploy as Web App</div>
+                <div class="step-desc">
+                  <span class="code-pill">Deploy</span> → <span class="code-pill">New Deployment</span> → <span class="code-pill">Type: Web App</span><br>
+                  Execute as: <strong>Me</strong> · Access: <strong>Anyone</strong> → Deploy → Copy URL
+                </div>
+              </div>
+            </div>
+            <div class="setup-step">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <div class="step-title">Paste URL Above & Connect</div>
+                <div class="step-desc">Paste the Web App URL in the top bar input and click <strong>Connect Sheet</strong> — live data will load instantly.</div>
+              </div>
+            </div>
+            <div class="setup-step">
+              <div class="step-num">5</div>
+              <div class="step-body">
+                <div class="step-title">Setup Automatic Triggers</div>
+                <div class="step-desc">In Apps Script, run <span class="code-pill">setupDailyTrigger</span> and <span class="code-pill">setupMonthEndTrigger</span> — emails will send automatically forever.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Connection Status</div></div>
+          <div class="card-body">
+            <div class="sum-row"><span class="sum-label">Sheet Connected</span><span class="sum-val" id="chk-conn">—</span></div>
+            <div class="sum-row"><span class="sum-label">Company</span><span class="sum-val" id="chk-co">—</span></div>
+            <div class="sum-row"><span class="sum-label">Month</span><span class="sum-val" id="chk-mo">—</span></div>
+            <div class="sum-row"><span class="sum-label">Employees Loaded</span><span class="sum-val" id="chk-em">—</span></div>
+            <div class="sum-row"><span class="sum-label">Payroll Data</span><span class="sum-val" id="chk-pay">—</span></div>
+            <div class="sum-row"><span class="sum-label">Last Synced</span><span class="sum-val" id="chk-sync">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+</div><!-- /shell -->
+
+<script>
+// ── STATE ──────────────────────────────────────────────────
+var S = { live: false, data: null, url: '' };
+var COLORS = ['#c8fb6a','#5be0c8','#ff8c5a','#c084fc','#fbbf24','#60a5fa'];
+
+// ── DEMO DATA ──────────────────────────────────────────────
+var DEMO = {
+  status:'success', company:'Your Company', month:'April 2026', currency:'PKR',
+  payroll:{
+    employees:[
+      {name:'Adnan Imran',   dept:'Closers & Verifiers',basic:70000,allowance:5000, bonus:5000, deduction:0,   net:76500},
+      {name:'Faraz Sarfraz', dept:'Closers & Verifiers',basic:55000,allowance:0,    bonus:0,    deduction:650, net:55850},
+      {name:'Mateeh Ullah',  dept:'Closers & Verifiers',basic:50000,allowance:1500, bonus:3000, deduction:0,   net:54500},
+      {name:'Umair Kiyani',  dept:'Closers & Verifiers',basic:60000,allowance:1500, bonus:5000, deduction:1000,net:65500},
+      {name:'Waleed Ejaz',   dept:'CSR Team',           basic:33000,allowance:1500, bonus:15000,deduction:0,   net:49500},
+      {name:'Shaheer Kamayl',dept:'CSR Team',           basic:33000,allowance:3000, bonus:12500,deduction:0,   net:48500},
+      {name:'Tayyab Hussain',dept:'CSR Team',           basic:33000,allowance:1500, bonus:8750, deduction:0,   net:43250},
+      {name:'Ali Waris',     dept:'CSR Team',           basic:33000,allowance:3000, bonus:2500, deduction:0,   net:38500},
+      {name:'Mesum Abbas',   dept:'CSR Team',           basic:33000,allowance:1500, bonus:2500, deduction:0,   net:37000},
+      {name:'Syed Shahid',   dept:'Management',         basic:150000,allowance:0,  bonus:0,    deduction:0,   net:150000},
+      {name:'Waqas Zaheer',  dept:'Management',         basic:62700, allowance:5000,bonus:2500, deduction:0,   net:73200},
+      {name:'Kamran Nawaz',  dept:'Management',         basic:62700, allowance:5000,bonus:1500, deduction:0,   net:72200},
+      {name:'Hasan Masud',   dept:'Management',         basic:44000, allowance:3000,bonus:2500, deduction:0,   net:49500},
+    ],
+    totals:{gross:722980,allowances:29500,bonus:58750,tax:0,eobi:0,net:813980},
+    byDept:{'Closers & Verifiers':252350,'CSR Team':216750,'Management':344880}
+  },
+  expenses:{total:6500,byDept:{Technology:4000,Rent:2500}},
+  totalSpend:820480,
+  history:[
+    {month:'Jan 2026',employees:36,payroll:710000,expenses:12000,totalSpend:722000},
+    {month:'Feb 2026',employees:38,payroll:735000,expenses:9500, totalSpend:744500},
+    {month:'Mar 2026',employees:40,payroll:758000,expenses:8200, totalSpend:766200},
+    {month:'Apr 2026',employees:42,payroll:813980,expenses:6500, totalSpend:820480},
+  ],
+  generatedAt: new Date().toISOString()
+};
+
+window.onload = function(){
+  renderAll(DEMO);
+  
+  // Auto-refresh every 30 minutes if connected
+  setInterval(function(){
+    if(S.live && S.url){
+      fetch(S.url)
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if(d.status==='success'){ S.data=d; renderAll(d); document.getElementById('chk-sync').textContent=new Date().toLocaleTimeString()+' (auto)'; }
+        }).catch(function(){});
+    }
+  }, 30 * 60 * 1000);
+};
+
+// ── NAV ───────────────────────────────────────────────────
+function nav(name, el) {
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+  document.getElementById('panel-'+name).classList.add('active');
+  el.classList.add('active');
+  var titles = {overview:'Overview',payroll:'Payroll',expenses:'Expenses',ai:'AI Budget Advisor',email:'Daily Email Preview',history:'Monthly History',setup:'Setup Guide'};
+  document.getElementById('ptitle').textContent = titles[name] || name;
+}
+
+// ── CONNECT ───────────────────────────────────────────────
+function connectSheet() {
+  // Save URL in memory for this session
+  var url = document.getElementById('urlinput').value.trim();
+  if (!url) { alert('Please paste your Web App URL first!'); return; }
+  var btn = document.getElementById('cbtn');
+  btn.textContent = 'Connecting…'; btn.disabled = true;
+
+  fetch(url)
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.status === 'success') {
+        S.live = true; S.data = d; S.url = url;
+        document.getElementById('cdot').classList.add('live');
+        document.getElementById('ctxt').textContent = d.company;
+        document.getElementById('psub').textContent = 'LIVE · ' + d.company.toUpperCase() + ' · ' + d.month.toUpperCase();
+        document.getElementById('sbadge').textContent = '● LIVE';
+        document.getElementById('sbadge').className = 'status-badge badge-live';
+        btn.textContent = '✓ Connected'; btn.style.background = 'var(--em2)';
+        renderAll(d);
+        updateSetupCheck(d);
+      } else { throw new Error('Invalid response'); }
+    })
+    .catch(function(e){
+      alert('Connection failed!\n\nSteps to fix:\n1. Deploy → Manage Deployments → Edit → New Version → Update\n2. Make sure "Who has access" is set to Anyone\n3. Copy the new URL\n\nError: ' + e.message);
+      btn.textContent = 'Connect Sheet'; btn.disabled = false;
+    });
+}
+
+// ── FORMAT ────────────────────────────────────────────────
+function pkr(n){ return 'PKR ' + Math.round(n||0).toLocaleString('en-PK'); }
+function sh(n){
+  n = Math.round(n||0);
+  if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+  if (n >= 1000)    return (n/1000).toFixed(0) + 'k';
+  return n;
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function renderAll(d) {
+  renderKPIs(d);
+  renderOverview(d);
+  renderPayroll(d);
+  renderExpenses(d);
+  renderEmail(d);
+  renderHistory(d);
+}
+
+function renderKPIs(d) {
+  document.getElementById('k-emp').textContent     = d.payroll.employees.length;
+  document.getElementById('k-company').textContent = d.company;
+  document.getElementById('k-payroll').textContent = sh(d.payroll.totals.net);
+  document.getElementById('k-month').textContent   = d.month;
+  document.getElementById('k-exp').textContent     = sh(d.expenses.total);
+  document.getElementById('k-spend').textContent   = sh(d.totalSpend);
+}
+
+function makeBars(id, items, maxV, fmtFn) {
+  var el = document.getElementById(id);
+  if (!items || !items.length) { el.innerHTML = '<p style="color:var(--tx3);font-size:11px">No data available</p>'; return; }
+  el.innerHTML = items.map(function(item, i){
+    var pct = maxV > 0 ? Math.round((item.v / maxV) * 100) : 0;
+    return '<div class="bar-row">' +
+      '<div class="bar-lbl">' + item.l + '</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="background:'+COLORS[i%COLORS.length]+';width:'+pct+'%"></div></div>' +
+      '<div class="bar-val" style="color:'+COLORS[i%COLORS.length]+'">' + fmtFn(item.v) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderOverview(d) {
+  var depts = Object.entries(d.payroll.byDept);
+  var maxD  = Math.max.apply(null, depts.map(function(e){ return e[1]; }));
+  makeBars('dept-bars-ov', depts.map(function(e){ return {l:e[0].replace('Closers & Verifiers','Closers/Verif.'), v:e[1]}; }), maxD, sh);
+  document.getElementById('ov-month-chip').textContent = d.month;
+
+  // Spend mix
+  var spendItems = [{ l:'Net Payroll', v:d.payroll.totals.net }, { l:'Expenses', v:d.expenses.total }];
+  var maxS = d.totalSpend;
+  document.getElementById('spend-mix').innerHTML = spendItems.map(function(item, i){
+    var pct = maxS > 0 ? Math.round((item.v/maxS)*100) : 0;
+    return '<div class="bar-row">' +
+      '<div class="bar-lbl">' + item.l + '</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="background:'+COLORS[i]+';width:'+pct+'%"></div></div>' +
+      '<div class="bar-val" style="color:'+COLORS[i]+'">' + pct + '%</div>' +
+    '</div>';
+  }).join('') +
+  '<div class="divider"></div>' +
+  '<div class="sum-row"><span class="sum-label">Total Spend</span><span class="sum-val cp">' + pkr(d.totalSpend) + '</span></div>';
+
+  // Top 5
+  var TAGS = {'Closers & Verifiers':'tag-cv','CSR Team':'tag-csr','Management':'tag-mg'};
+  var top = d.payroll.employees.slice().sort(function(a,b){ return (b.net||0)-(a.net||0); }).slice(0,5);
+  document.getElementById('top5-chip').textContent = d.month;
+  document.getElementById('top5-tbody').innerHTML = top.map(function(e,i){
+    return '<tr><td class="dim mono">'+(i+1)+'</td><td><strong>'+e.name+'</strong></td>'+
+      '<td><span class="tag '+(TAGS[e.dept]||'tag-cv')+'">'+e.dept.split(' ')[0]+'</span></td>'+
+      '<td class="tr mono cg"><strong>'+pkr(e.net)+'</strong></td></tr>';
+  }).join('');
+
+  // Summary
+  var t = d.payroll.totals;
+  document.getElementById('fin-summary').innerHTML = [
+    ['Total Employees', d.payroll.employees.length, ''],
+    ['Gross Payroll', pkr(t.net), 'cg'],
+    ['Total Bonuses', pkr(t.bonus), 'cb'],
+    ['Operational Expenses', pkr(d.expenses.total), 'cr'],
+    ['Total Company Spend', pkr(d.totalSpend), 'cp'],
+  ].map(function(r){
+    return '<div class="sum-row"><span class="sum-label">'+r[0]+'</span><span class="sum-val '+r[2]+'">'+r[1]+'</span></div>';
+  }).join('');
+}
+
+function renderPayroll(d) {
+  var TAGS = {'Closers & Verifiers':'tag-cv','CSR Team':'tag-csr','Management':'tag-mg'};
+  document.getElementById('pay-chip').textContent = d.month;
+  document.getElementById('pay-tbody').innerHTML = d.payroll.employees.map(function(e,i){
+    return '<tr>' +
+      '<td class="dim">'+(i+1)+'</td>' +
+      '<td><strong>'+e.name+'</strong></td>' +
+      '<td><span class="tag '+(TAGS[e.dept]||'tag-cv')+'">'+e.dept+'</span></td>' +
+      '<td class="tr mono dim">'+pkr(e.basic)+'</td>' +
+      '<td class="tr mono dim">'+pkr(e.allowance)+'</td>' +
+      '<td class="tr mono cb">'+pkr(e.bonus)+'</td>' +
+      '<td class="tr mono cr">'+pkr(e.deduction)+'</td>' +
+      '<td class="tr mono cg"><strong>'+pkr(e.net)+'</strong></td>' +
+    '</tr>';
+  }).join('');
+  document.getElementById('pay-total').textContent = pkr(d.payroll.totals.net);
+
+  var depts = Object.entries(d.payroll.byDept);
+  var maxD  = Math.max.apply(null, depts.map(function(e){ return e[1]; }));
+  makeBars('dept-bars-pay', depts.map(function(e){ return {l:e[0], v:e[1]}; }), maxD, pkr);
+
+  var t = d.payroll.totals;
+  var compItems = [
+    {l:'Basic Salary', v: t.gross - t.allowances - t.bonus},
+    {l:'Allowances',   v: t.allowances},
+    {l:'Bonuses',      v: t.bonus},
+  ];
+  makeBars('salary-comp', compItems, t.net, sh);
+}
+
+function renderExpenses(d) {
+  var byDept  = d.expenses.byDept || {};
+  var entries = Object.entries(byDept);
+  var maxE    = Math.max.apply(null, entries.map(function(e){ return e[1]; }).concat([1]));
+  makeBars('exp-bars', entries.map(function(e){ return {l:e[0], v:e[1]}; }), maxE, pkr);
+  document.getElementById('exp-total').textContent = pkr(d.expenses.total);
+
+  makeBars('pve-bars', [{l:'Net Payroll',v:d.payroll.totals.net},{l:'Expenses',v:d.expenses.total}], d.totalSpend, pkr);
+  document.getElementById('pve-total').textContent = pkr(d.totalSpend);
+}
+
+function renderEmail(d) {
+  document.getElementById('email-subj').textContent  = '[Daily] ' + d.company + ' — Payroll Report';
+  document.getElementById('email-co').textContent    = d.company + ' · ' + d.month;
+  document.getElementById('ep1').textContent = d.payroll.employees.length;
+  document.getElementById('ep2').textContent = sh(d.payroll.totals.net);
+  document.getElementById('ep3').textContent = sh(d.expenses.total);
+  document.getElementById('ep4').textContent = sh(d.totalSpend);
+}
+
+function renderHistory(d) {
+  var hist = d.history || [];
+  if (!hist.length) {
+    document.getElementById('hist-chart').innerHTML = '<p style="color:var(--tx3);font-size:12px">No history yet — data saves after month-end trigger runs.</p>';
+    document.getElementById('hist-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--tx3);padding:24px">No history recorded yet</td></tr>';
+    return;
+  }
+  var maxP = Math.max.apply(null, hist.map(function(h){ return h.payroll||0; }));
+  document.getElementById('hist-chart').innerHTML = hist.map(function(h,i){
+    var pct = maxP > 0 ? Math.round(((h.payroll||0)/maxP)*85) : 0;
+    var isLast = i === hist.length-1;
+    return '<div class="hist-col">' +
+      '<div class="hist-bar" style="height:'+pct+'%;background:'+COLORS[i%COLORS.length]+';opacity:'+(isLast?0.9:0.35)+'" title="'+h.month+': '+pkr(h.payroll)+'"></div>' +
+      '<div class="hist-lbl">'+h.month.split(' ')[0].substring(0,3).toUpperCase()+'</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('hist-tbody').innerHTML = hist.slice().reverse().map(function(h){
+    return '<tr>' +
+      '<td>'+h.month+'</td>' +
+      '<td class="tr">'+h.employees+'</td>' +
+      '<td class="tr mono cg">'+pkr(h.payroll)+'</td>' +
+      '<td class="tr mono cr">'+pkr(h.expenses)+'</td>' +
+      '<td class="tr mono cp"><strong>'+pkr(h.totalSpend)+'</strong></td>' +
+    '</tr>';
+  }).join('');
+}
+
+function updateSetupCheck(d) {
+  document.getElementById('chk-conn').innerHTML  = '<span class="cg">✓ Connected</span>';
+  document.getElementById('chk-co').textContent  = d.company;
+  document.getElementById('chk-mo').textContent  = d.month;
+  document.getElementById('chk-em').textContent  = d.payroll.employees.length + ' employees';
+  document.getElementById('chk-pay').textContent = pkr(d.payroll.totals.net);
+  document.getElementById('chk-sync').textContent = new Date().toLocaleTimeString();
+}
+
+// ── AI ────────────────────────────────────────────────────
+async function askAI(type, btn) {
+  document.querySelectorAll('.ai-btn').forEach(function(b){ b.classList.remove('on'); });
+  btn.classList.add('on');
+  var d   = S.data || DEMO;
+  var out = document.getElementById('ai-out');
+  out.innerHTML = '<div class="ai-loading"><div class="spinner"></div> Analyzing ' + d.payroll.employees.length + ' employees · PKR ' + sh(d.totalSpend) + ' total spend…</div>';
+
+  // Try Apps Script AI endpoint first (if connected)
+  if (S.live && S.url) {
+    try {
+      var aiUrl = S.url + '&action=ai&type=' + type;
+      var res   = await fetch(aiUrl);
+      var json  = await res.json();
+      if (json.status === 'success' && json.text) {
+        out.innerHTML = formatAI(json.text);
+        return;
+      }
+    } catch(e) {}
+  }
+
+  // Smart rule-based fallback with real data
+  var deptStr  = Object.entries(d.payroll.byDept).map(function(e){ return '<strong>'+e[0]+':</strong> '+pkr(e[1]); }).join(' &nbsp;·&nbsp; ');
+  var expStr   = Object.entries(d.expenses.byDept||{}).map(function(e){ return '<strong>'+e[0]+':</strong> '+pkr(e[1]); }).join(', ');
+  var payPct   = Math.round((d.payroll.totals.net / d.totalSpend) * 100);
+  var bonusPct = d.payroll.totals.net > 0 ? Math.round((d.payroll.totals.bonus / d.payroll.totals.net) * 100) : 0;
+
+  var answers = {
+    full:
+      '<h3>Financial Overview</h3>' +
+      'Total company spend this month is <strong>' + pkr(d.totalSpend) + '</strong> across <strong>' + d.payroll.employees.length + ' employees</strong>. Payroll accounts for <strong>' + payPct + '%</strong> of total spend — which is a healthy ratio for a BPO operation.<br><br>' +
+      '<h3>Department Breakdown</h3>' + deptStr + '<br><br>' +
+      '<h3>Key Observations</h3>' +
+      '• Bonus payouts are <strong>' + bonusPct + '%</strong> of net payroll — monitor against sales performance<br>' +
+      '• Operational expenses are only <strong>' + pkr(d.expenses.total) + '</strong> — very lean overhead<br>' +
+      '• Management payroll is <strong>' + pkr(d.payroll.byDept['Management']||0) + '</strong> — review against revenue generated<br><br>' +
+      '<h3>Recommendation</h3>' +
+      'Overall financial health looks stable. Focus on tying CSR bonuses tightly to verified sales figures to prevent bonus inflation.',
+
+    budget:
+      '<h3>Next Month Budget Allocations</h3>' +
+      Object.entries(d.expenses.byDept||{Technology:4000,Rent:2500}).map(function(e,i){
+        var suggested = Math.round(e[1] * 1.05);
+        return '• <strong>' + e[0] + ':</strong> PKR ' + suggested.toLocaleString() + ' <span style="color:var(--tx3)">(current PKR ' + Math.round(e[1]).toLocaleString() + ' + 5% buffer)</span>';
+      }).join('<br>') + '<br><br>' +
+      '<h3>Payroll Forecast</h3>' +
+      '• Expected net payroll: <strong>' + pkr(d.payroll.totals.net) + '</strong><br>' +
+      '• Estimated total spend: <strong>' + pkr(Math.round(d.totalSpend * 1.02)) + '</strong><br>' +
+      '• Projected increase: <strong>+2%</strong> based on current headcount trend',
+
+    savings:
+      '<h3>Top 5 Cost Saving Opportunities</h3>' +
+      '1. <strong>Bonus Structuring:</strong> Current bonus payout is <strong>' + pkr(d.payroll.totals.bonus) + '</strong>. Tie strictly to verified sales data — potential 10-15% reduction = PKR ' + pkr(Math.round(d.payroll.totals.bonus * 0.12)) + ' saved<br><br>' +
+      '2. <strong>VOIP Optimization:</strong> Negotiate volume pricing — estimated 20% saving = PKR ' + pkr(Math.round((d.expenses.byDept?.Technology||4000)*0.2)) + '/month<br><br>' +
+      '3. <strong>Attendance Verification:</strong> Strict check before releasing attendance bonuses — reduces unauthorized claims<br><br>' +
+      '4. <strong>Fuel Allowance Audit:</strong> Standardize per designation rather than ad-hoc — saves admin overhead and reduces inconsistency<br><br>' +
+      '5. <strong>Advance Clearance:</strong> Clear all pending salary advances — reduces payroll complexity and cash flow pressure',
+
+    hiring:
+      '<h3>Hiring Plan Recommendation</h3>' +
+      'Current team: <strong>' + d.payroll.employees.length + ' employees</strong> · Avg cost per head: <strong>' + pkr(Math.round(d.payroll.totals.net / d.payroll.employees.length)) + '</strong><br><br>' +
+      '<h3>Recommended Additions</h3>' +
+      '• <strong>2-3 CSR Agents:</strong> Base PKR 33,000 each — total monthly impact PKR ' + pkr(33000*3) + ' including allowances<br>' +
+      '• <strong>1 Senior Closer:</strong> If Final Expense campaign revenue justifies — budget PKR 80,000-100,000<br>' +
+      '• <strong>1 QA Officer:</strong> As team scales past 45 — budget PKR 45,000<br><br>' +
+      '<h3>Budget Impact</h3>' +
+      'Adding 3 CSR agents raises monthly payroll by approx. <strong>PKR ' + pkr(3*45000) + '</strong>. Breakeven if each agent closes 2+ sales/month.',
+
+    risk:
+      '<h3>Risk Assessment</h3>' +
+      '⚠ <strong>Payroll Concentration Risk:</strong> Payroll is ' + payPct + '% of total spend. Any headcount increase directly impacts burn rate with no proportional expense buffer.<br><br>' +
+      '⚠ <strong>Bonus Volatility:</strong> Bonuses are ' + bonusPct + '% of payroll — high variability month-to-month makes budgeting difficult. Consider a cap system.<br><br>' +
+      '⚠ <strong>Single Campaign Dependency:</strong> Most CSRs appear tied to Final Expense — if this campaign dips, payroll remains fixed while revenue drops.<br><br>' +
+      '⚠ <strong>Management-to-CSR Ratio:</strong> Management payroll at <strong>' + pkr(d.payroll.byDept['Management']||0) + '</strong> — validate this against output and oversight needs.<br><br>' +
+      '✅ <strong>Low Overhead:</strong> Operational expenses at only <strong>' + pkr(d.expenses.total) + '</strong> is excellent — well controlled.'
+  };
+
+  out.innerHTML = answers[type] || answers.full;
+}
+
+function formatAI(text) {
+  return '<div>' + text
+    .replace(/\n/g,'<br>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^###\s*(.*)/gm,'<h3>$1</h3>')
+    .replace(/^•\s/gm,'• ')
+    + '</div>';
+}
+</script>
+</body>
+</html>
